@@ -6,11 +6,11 @@ package.name = sleepwatcher
 package.domain = org
 
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,tflite,bin,yaml,txt,ttf,wav,mp4
+source.include_exts = py,png,jpg,kv,atlas,tflite,bin,yaml,txt,ttf,otf,wav,mp4,json
 source.exclude_dirs = bin,data,export,.git,__pycache__,build,dist,tests
 source.exclude_patterns = ui/*.pyc, *.pyc, .DS_Store
 
-version = 0.1.0
+version = 0.1.1
 
 # 依赖（Android 端由 p4a 编译）
 requirements = python3,kivy,numpy,opencv,pyyaml,audiostream,pyjnius,android
