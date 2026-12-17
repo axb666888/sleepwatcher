@@ -53,9 +53,6 @@ jobs:
           ls "$SDK/ndk" || true
           ls "$SDK/build-tools" || true
           ls "$SDK/platforms" || true
-          if [ -d "$SDK/ndk/25.2.9519653" ]; then
-            ln -sfn "$SDK/ndk/25.2.9519653" ~/.buildozer/android/platform/android-ndk-r25b
-          fi
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses > /dev/null || true
 
       - name: Cache buildozer/Android SDK
