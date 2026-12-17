@@ -7,7 +7,7 @@ import threading
 from config_loader import is_android
 
 _lock = threading.RLock()
-_state = {'activity': None, 'container': None, 'refs': []}
+_state = {'activity': None, 'container': None, 'video': None, 'refs': []}
 
 
 def _make_runnable(fn):
@@ -33,15 +33,26 @@ def close_video():
     with _lock:
         act = _state.get('activity')
         cont = _state.get('container')
+        vv = _state.get('video')
         _state['activity'] = None
         _state['container'] = None
+        _state['video'] = None
         _state['refs'] = []
     if not act or not cont:
         return
     try:
         def _remove():
             try:
+                if vv is not None:
+                    vv.stopPlayback()
+            except Exception:
+                pass
+            try:
                 cont.setVisibility(8)
+            except Exception:
+                pass
+            try:
+                cont.removeAllViews()
             except Exception:
                 pass
             try:
@@ -72,6 +83,7 @@ def play_video(path, offset_sec=0.0, on_closed=None):
         Button = autoclass('android.widget.Button')
         Gravity = autoclass('android.view.Gravity')
         Color = autoclass('android.graphics.Color')
+        JString = autoclass('java.lang.String')
 
         vv_ref = [None]
         container_ref = [None]
@@ -142,7 +154,7 @@ def play_video(path, offset_sec=0.0, on_closed=None):
                 container_ref[0] = container
 
                 btn = Button(activity)
-                btn.setText('关闭回放')
+                btn.setText(JString('关闭回放'))
                 btn.setTextSize(14.0)
                 btn.setTextColor(Color.WHITE)
                 btn.setBackgroundColor(Color.parseColor('#CC334155'))
@@ -159,6 +171,7 @@ def play_video(path, offset_sec=0.0, on_closed=None):
                 with _lock:
                     _state['activity'] = activity
                     _state['container'] = container
+                    _state['video'] = vv
                     _state['refs'] = refs
             except Exception as e:
                 print('ANDROID_VIDEO build error', repr(e))
