@@ -22,6 +22,7 @@ fullscreen = 0
 # Android 打包参数
 android.api = 33
 android.build_tools_version = 34.0.0
+android.ndk = 25b
 android.minapi = 24
 android.ndk_api = 24
 android.archs = arm64-v8a
@@ -40,6 +41,9 @@ android.permissions = RECORD_AUDIO,CAMERA,FOREGROUND_SERVICE,POST_NOTIFICATIONS,
 # 桌面端调试命令（buildozer android debug 之前可在电脑上直接跑 main.py）
 # p4a.branch = master
 # android.debug_artifact = apk
+
+# 固定 p4a 版本：该版本使用 Python 3.11.5 + NDK 25b，与 audiostream/numpy/kivy 完全兼容
+p4a.branch = v2024.01.21
 
 [buildozer]
 log_level = 2
