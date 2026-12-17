@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+data/
+export/
+bin/
+.buildozer/
+buildozer.spec.tmp
+*.log
+.DS_Store
+Thumbs.db

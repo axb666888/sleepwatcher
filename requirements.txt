@@ -1,0 +1,11 @@
+# 桌面端运行依赖（Android 打包依赖见 buildozer.spec）
+kivy>=2.2
+numpy>=1.24
+pyyaml>=6.0
+opencv-python>=4.8      # 摄像头采集 / 预览
+# 以下为可选增强，缺失时程序自动降级：
+pyaudio                 # 桌面麦克风采集（也可用 sounddevice 替代）
+sounddevice             # 桌面麦克风采集（备选，无需编译）
+# mediapipe             # 人体关键点 Pose（缺失时回退帧差法）
+# tflite-runtime        # 音频分类模型推理（缺失时回退信号特征分类）
+# faster-whisper        # 仅作参考，本项目优先使用 whisper.cpp 二进制

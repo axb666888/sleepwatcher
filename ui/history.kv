@@ -1,0 +1,52 @@
+#:import TrendWidget widgets.TrendWidget
+
+<HistoryScreen>:
+    name: 'history'
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(10)
+        spacing: dp(6)
+        canvas.before:
+            Color:
+                rgba: 0.04, 0.05, 0.08, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        BoxLayout:
+            size_hint_y: None
+            height: dp(40)
+            spacing: dp(6)
+            Button:
+                text: '< 返回'
+                size_hint_x: None
+                width: dp(78)
+                background_normal: ''
+                background_color: 0.16, 0.20, 0.30, 1
+                on_release: app.show_screen('monitor')
+            Label:
+                text: '历史记录'
+                color: 1, 1, 1, 1
+                font_size: '15sp'
+                bold: True
+
+        Label:
+            text: '最近 7 天趋势（红=打鼾时长  绿=翻身次数）'
+            size_hint_y: None
+            height: dp(18)
+            color: 0.55, 0.6, 0.72, 1
+            font_size: '11sp'
+
+        TrendWidget:
+            id: trend
+            size_hint_y: 0.24
+
+        ScrollView:
+            do_scroll_x: False
+            bar_width: dp(4)
+            BoxLayout:
+                id: days_list
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                spacing: dp(6)

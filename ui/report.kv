@@ -1,0 +1,103 @@
+#:import VideoPlayer kivy.uix.videoplayer.VideoPlayer
+
+<ReportScreen>:
+    name: 'report'
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(10)
+        spacing: dp(6)
+        canvas.before:
+            Color:
+                rgba: 0.04, 0.05, 0.08, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        BoxLayout:
+            size_hint_y: None
+            height: dp(40)
+            spacing: dp(6)
+            Button:
+                text: '< 返回'
+                size_hint_x: None
+                width: dp(78)
+                background_normal: ''
+                background_color: 0.16, 0.20, 0.30, 1
+                on_release: app.show_screen('monitor')
+            Label:
+                id: lbl_date
+                text: '睡眠报告'
+                color: 1, 1, 1, 1
+                font_size: '15sp'
+                bold: True
+            Button:
+                text: '切换日期'
+                size_hint_x: None
+                width: dp(84)
+                background_normal: ''
+                background_color: 0.16, 0.20, 0.30, 1
+                on_release: app.report_pick_prev_day()
+
+        BoxLayout:
+            size_hint_y: None
+            height: dp(44)
+            spacing: dp(4)
+            Label:
+                id: lbl_sum_snore
+                text: '打鼾 0s'
+                color: 1.0, 0.45, 0.45, 1
+                font_size: '12sp'
+            Label:
+                id: lbl_sum_talk
+                text: '梦话 0'
+                color: 0.5, 0.78, 1.0, 1
+                font_size: '12sp'
+            Label:
+                id: lbl_sum_move
+                text: '翻身 0'
+                color: 0.45, 1.0, 0.55, 1
+                font_size: '12sp'
+            Label:
+                id: lbl_sum_dur
+                text: '时长 0s'
+                color: 0.75, 0.8, 0.9, 1
+                font_size: '12sp'
+
+        VideoPlayer:
+            id: video
+            size_hint_y: 0.36
+            state: 'stop'
+            options: {'allow_stretch': True}
+
+        Label:
+            id: lbl_video
+            text: '点击下方事件行回放对应片段'
+            size_hint_y: None
+            height: dp(18)
+            color: 0.55, 0.6, 0.72, 1
+            font_size: '11sp'
+
+        ScrollView:
+            do_scroll_x: False
+            bar_width: dp(4)
+            BoxLayout:
+                id: ev_list
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                spacing: dp(4)
+
+        BoxLayout:
+            size_hint_y: None
+            height: dp(42)
+            spacing: dp(8)
+            Button:
+                text: '导出 CSV'
+                background_normal: ''
+                background_color: 0.16, 0.20, 0.30, 1
+                on_release: app.export_csv()
+            Button:
+                text: '导出媒体'
+                background_normal: ''
+                background_color: 0.16, 0.20, 0.30, 1
+                on_release: app.export_media()

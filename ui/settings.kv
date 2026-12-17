@@ -1,0 +1,228 @@
+<SettingsScreen>:
+    name: 'settings'
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(10)
+        spacing: dp(6)
+        canvas.before:
+            Color:
+                rgba: 0.04, 0.05, 0.08, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        BoxLayout:
+            size_hint_y: None
+            height: dp(40)
+            spacing: dp(6)
+            Button:
+                text: '< 返回'
+                size_hint_x: None
+                width: dp(78)
+                background_normal: ''
+                background_color: 0.16, 0.20, 0.30, 1
+                on_release: app.close_settings()
+            Label:
+                text: '设置'
+                color: 1, 1, 1, 1
+                font_size: '15sp'
+                bold: True
+
+        ScrollView:
+            do_scroll_x: False
+            bar_width: dp(4)
+            BoxLayout:
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                spacing: dp(6)
+
+                # 录制模式
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(40)
+                    Label:
+                        text: '录制模式'
+                        color: 0.85, 0.88, 0.95, 1
+                        font_size: '13sp'
+                        halign: 'left'
+                        text_size: self.size
+                        valign: 'middle'
+                    Spinner:
+                        id: sp_mode
+                        text: '事件触发'
+                        values: ('事件触发', '整夜连续')
+                        size_hint_x: 0.55
+                        font_size: '13sp'
+                        on_text: app.on_mode_spinner(self.text)
+
+                Label:
+                    text: '事件触发=仅存动静片段（省空间）；整夜连续=整晚单文件同步音视频+事件标记'
+                    size_hint_y: None
+                    height: dp(28)
+                    color: 0.55, 0.6, 0.72, 1
+                    font_size: '10sp'
+
+                # 预缓冲
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(38)
+                    Label:
+                        text: '预缓冲时长'
+                        color: 0.85, 0.88, 0.95, 1
+                        font_size: '13sp'
+                        halign: 'left'
+                        text_size: self.size
+                        valign: 'middle'
+                    Slider:
+                        id: sl_pre
+                        min: 1
+                        max: 5
+                        step: 1
+                        value: 3
+                        on_value: app.on_pre_change(self.value)
+                    Label:
+                        id: lbl_pre
+                        text: '3 s'
+                        size_hint_x: None
+                        width: dp(44)
+                        color: 0.85, 0.88, 0.95, 1
+                        font_size: '12sp'
+
+                # 事件最小间隔
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(38)
+                    Label:
+                        text: '事件最小间隔'
+                        color: 0.85, 0.88, 0.95, 1
+                        font_size: '13sp'
+                        halign: 'left'
+                        text_size: self.size
+                        valign: 'middle'
+                    Slider:
+                        id: sl_gap
+                        min: 1
+                        max: 6
+                        step: 1
+                        value: 2
+                        on_value: app.on_gap_change(self.value)
+                    Label:
+                        id: lbl_gap
+                        text: '2 s'
+                        size_hint_x: None
+                        width: dp(44)
+                        color: 0.85, 0.88, 0.95, 1
+                        font_size: '12sp'
+
+                # 自动清理
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(40)
+                    Label:
+                        text: '自动清理旧数据'
+                        color: 0.85, 0.88, 0.95, 1
+                        font_size: '13sp'
+                        halign: 'left'
+                        text_size: self.size
+                        valign: 'middle'
+                    Spinner:
+                        id: sp_clean
+                        text: '14 天'
+                        values: ('关闭', '3 天', '7 天', '14 天', '30 天')
+                        size_hint_x: 0.55
+                        font_size: '13sp'
+                        on_text: app.on_clean_change(self.text)
+
+                # 开关
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(40)
+                    Label:
+                        text: '梦话本地转写（whisper）'
+                        color: 0.85, 0.88, 0.95, 1
+                        font_size: '13sp'
+                        halign: 'left'
+                        text_size: self.size
+                        valign: 'middle'
+                    Switch:
+                        id: sw_transcribe
+                        active: True
+                        on_active: app.on_switch_change('enable_speech_transcribe', self.active)
+
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(40)
+                    Label:
+                        text: '保存媒体文件（关闭则只分析）'
+                        color: 0.85, 0.88, 0.95, 1
+                        font_size: '13sp'
+                        halign: 'left'
+                        text_size: self.size
+                        valign: 'middle'
+                    Switch:
+                        id: sw_media
+                        active: True
+                        on_active: app.on_switch_change('save_media', self.active)
+
+                # 存储
+                Label:
+                    id: lbl_usage
+                    text: '存储占用：--'
+                    size_hint_y: None
+                    height: dp(30)
+                    color: 0.65, 0.72, 0.85, 1
+                    font_size: '12sp'
+                    halign: 'left'
+                    text_size: self.size
+                    valign: 'middle'
+
+                # 功能按钮
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(42)
+                    spacing: dp(8)
+                    Button:
+                        text: '申请权限'
+                        background_normal: ''
+                        background_color: 0.16, 0.20, 0.30, 1
+                        font_size: '12sp'
+                        on_release: app.request_permissions_ui()
+                    Button:
+                        text: '电池优化白名单'
+                        background_normal: ''
+                        background_color: 0.16, 0.20, 0.30, 1
+                        font_size: '12sp'
+                        on_release: app.open_battery_ui()
+
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(42)
+                    spacing: dp(8)
+                    Button:
+                        text: '立即清理旧数据'
+                        background_normal: ''
+                        background_color: 0.16, 0.20, 0.30, 1
+                        font_size: '12sp'
+                        on_release: app.cleanup_now()
+                    Button:
+                        text: '免责声明'
+                        background_normal: ''
+                        background_color: 0.16, 0.20, 0.30, 1
+                        font_size: '12sp'
+                        on_release: app.show_disclaimer()
+
+        Label:
+            text: '非医疗设备，仅作娱乐与参考；全部数据仅保存在本机。'
+            size_hint_y: None
+            height: dp(22)
+            color: 0.55, 0.6, 0.72, 1
+            font_size: '10sp'
+
+        Button:
+            text: '保存设置并返回'
+            size_hint_y: None
+            height: dp(44)
+            background_normal: ''
+            background_color: 0.16, 0.62, 0.52, 1
+            on_release: app.save_settings()

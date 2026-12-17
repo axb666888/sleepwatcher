@@ -1,0 +1,25 @@
+# SleepWatcher 默认配置（修改后重启 App 生效，或在设置页修改）
+audio_conf_threshold: 0.6        # 音频事件置信阈值（越低越灵敏）
+motion_threshold: 12.0           # 体动位移阈值 0~100（越低越灵敏）
+pre_buffer_seconds: 3            # 事件触发前的预缓存秒数（1~5）
+post_buffer_seconds: 3           # 事件结束后继续录制的秒数
+min_event_gap_seconds: 2         # 事件最小间隔（秒），决定同一事件何时结束
+auto_clean_days: 14              # 自动清理早于 N 天的数据；0 = 关闭
+enable_speech_transcribe: true   # 是否启用 whisper 本地转写（梦话识别）
+save_media: true                 # 是否保存音视频媒体文件（关闭则只做分析）
+default_record_mode: "event"     # event=事件触发片段 / continuous=整夜连续录制
+audio_block_seconds: 0.5         # 音频块时长（秒）
+audio_window_seconds: 1.5        # 音频分类窗口（秒）
+sample_rate: 16000               # 采样率
+camera_index: 0                  # 摄像头编号
+camera_fps: 8                    # 视频分析帧率
+camera_width: 640
+camera_height: 480
+camera_mirror: false
+motion_consecutive_frames: 3     # 连续 N 帧超过阈值才判定体动
+noise_floor_calibration_seconds: 10   # 启动后底噪校准时长（秒）
+max_storage_gb: 0                # 数据目录体积上限（GB），0 = 不限制
+min_free_mb: 200                 # 可用存储低于该值时自动停止（MB）
+enable_pose: true                # 是否优先使用 MediaPipe Pose（不可用时自动回退帧差法）
+whisper_language: "zh"
+ffmpeg_path: ""                  # 留空自动查找

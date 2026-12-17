@@ -1,0 +1,183 @@
+#:import ScopeWidget widgets.ScopeWidget
+#:import TimelineWidget widgets.TimelineWidget
+
+<MonitorScreen>:
+    name: 'monitor'
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(10)
+        spacing: dp(6)
+        canvas.before:
+            Color:
+                rgba: 0.04, 0.05, 0.08, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        # ---------- 顶部状态栏 ----------
+        BoxLayout:
+            size_hint_y: None
+            height: dp(58)
+            spacing: dp(8)
+            BoxLayout:
+                orientation: 'vertical'
+                Label:
+                    id: lbl_status
+                    text: '状态：未监测'
+                    color: 1, 1, 1, 1
+                    font_size: '15sp'
+                    bold: True
+                    halign: 'left'
+                    text_size: self.size
+                    valign: 'middle'
+                Label:
+                    id: lbl_mode
+                    text: '模式：事件触发'
+                    color: 0.65, 0.72, 0.85, 1
+                    font_size: '12sp'
+                    halign: 'left'
+                    text_size: self.size
+                    valign: 'middle'
+            Button:
+                id: btn_toggle
+                text: '开始监测'
+                size_hint_x: None
+                width: dp(110)
+                background_normal: ''
+                background_color: 0.16, 0.62, 0.52, 1
+                color: 1, 1, 1, 1
+                font_size: '14sp'
+                on_release: app.toggle_monitor()
+
+        # ---------- 统计条 ----------
+        BoxLayout:
+            size_hint_y: None
+            height: dp(44)
+            spacing: dp(4)
+            Label:
+                id: lbl_snore
+                text: '打鼾 0s'
+                color: 1.0, 0.45, 0.45, 1
+                font_size: '12sp'
+            Label:
+                id: lbl_talk
+                text: '梦话 0'
+                color: 0.5, 0.78, 1.0, 1
+                font_size: '12sp'
+            Label:
+                id: lbl_move
+                text: '翻身 0'
+                color: 0.45, 1.0, 0.55, 1
+                font_size: '12sp'
+            Label:
+                id: lbl_storage
+                text: '存储 --'
+                color: 0.65, 0.72, 0.85, 1
+                font_size: '11sp'
+
+        # ---------- 摄像头预览 ----------
+        FloatLayout:
+            size_hint_y: 0.32
+            Image:
+                id: preview_img
+                size_hint: 1, 1
+                pos_hint: {'x': 0, 'y': 0}
+                allow_stretch: True
+                keep_ratio: True
+            Label:
+                id: preview_placeholder
+                text: '摄像头预览\n（开始监测后显示画面）'
+                color: 0.45, 0.5, 0.6, 1
+                font_size: '13sp'
+
+        # ---------- 波形 + 体动曲线 ----------
+        ScopeWidget:
+            id: scope
+            size_hint_y: 0.2
+        Label:
+            text: '青=音频波形   绿=体动位移曲线'
+            size_hint_y: None
+            height: dp(16)
+            color: 0.55, 0.6, 0.72, 1
+            font_size: '11sp'
+
+        # ---------- 事件时间轴 ----------
+        TimelineWidget:
+            id: timeline
+            size_hint_y: 0.09
+        Label:
+            text: '红=打鼾  蓝=梦话  绿=翻身（点击色块回放）'
+            size_hint_y: None
+            height: dp(16)
+            color: 0.55, 0.6, 0.72, 1
+            font_size: '11sp'
+
+        # ---------- 灵敏度 ----------
+        BoxLayout:
+            size_hint_y: None
+            height: dp(34)
+            spacing: dp(6)
+            Label:
+                text: '音频灵敏度'
+                size_hint_x: None
+                width: dp(84)
+                font_size: '12sp'
+                color: 0.85, 0.88, 0.95, 1
+            Slider:
+                id: slider_audio
+                min: 0
+                max: 1
+                value: 0.5
+                on_value: app.on_audio_sens(self.value)
+            Label:
+                id: lbl_audio_sens
+                text: '0.50'
+                size_hint_x: None
+                width: dp(44)
+                font_size: '12sp'
+                color: 0.85, 0.88, 0.95, 1
+
+        BoxLayout:
+            size_hint_y: None
+            height: dp(34)
+            spacing: dp(6)
+            Label:
+                text: '动作灵敏度'
+                size_hint_x: None
+                width: dp(84)
+                font_size: '12sp'
+                color: 0.85, 0.88, 0.95, 1
+            Slider:
+                id: slider_motion
+                min: 0
+                max: 1
+                value: 0.5
+                on_value: app.on_motion_sens(self.value)
+            Label:
+                id: lbl_motion_sens
+                text: '0.50'
+                size_hint_x: None
+                width: dp(44)
+                font_size: '12sp'
+                color: 0.85, 0.88, 0.95, 1
+
+        # ---------- 底部按钮 ----------
+        BoxLayout:
+            size_hint_y: None
+            height: dp(44)
+            spacing: dp(8)
+            Button:
+                text: '报告/回放'
+                background_normal: ''
+                background_color: 0.16, 0.20, 0.30, 1
+                on_release: app.show_screen('report')
+            Button:
+                text: '历史记录'
+                background_normal: ''
+                background_color: 0.16, 0.20, 0.30, 1
+                on_release: app.show_screen('history')
+            Button:
+                text: '设置'
+                background_normal: ''
+                background_color: 0.16, 0.20, 0.30, 1
+                on_release: app.show_screen('settings')

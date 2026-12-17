@@ -1,0 +1,45 @@
+[app]
+
+# 应用名称与包信息
+title = SleepWatcher
+package.name = sleepwatcher
+package.domain = org
+
+source.dir = .
+source.include_exts = py,png,jpg,kv,atlas,tflite,bin,yaml,txt,ttf,wav,mp4
+source.exclude_dirs = bin,data,export,.git,__pycache__,build,dist,tests
+source.exclude_patterns = ui/*.pyc, *.pyc, .DS_Store
+
+version = 0.1.0
+
+# 依赖（Android 端由 p4a 编译）
+requirements = python3,kivy,numpy,opencv,pyyaml,audiostream,pyjnius,android
+
+# 横竖屏（竖屏，与界面一致）
+orientation = portrait
+fullscreen = 0
+
+# Android 打包参数
+android.api = 33
+android.minapi = 24
+android.ndk_api = 24
+android.archs = arm64-v8a
+android.allow_backup = False
+android.private_storage = True
+android.accept_sdk_license = True
+android.logcat_filters = *:S python:D
+android.presplash_color = #080A0F
+
+# 前台常驻服务（python-for-android PythonService），由 foreground_service.py 启动
+services = sleepwatcher_service:sleepwatcher_service.py
+
+# 权限：录音、相机、前台服务、通知、后台常驻、媒体读取、外部存储写入
+android.permissions = RECORD_AUDIO,CAMERA,FOREGROUND_SERVICE,POST_NOTIFICATIONS,WAKE_LOCK,READ_MEDIA_VIDEO,READ_MEDIA_AUDIO,WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE
+
+# 桌面端调试命令（buildozer android debug 之前可在电脑上直接跑 main.py）
+# p4a.branch = master
+# android.debug_artifact = apk
+
+[buildozer]
+log_level = 2
+warn_on_root = 1
