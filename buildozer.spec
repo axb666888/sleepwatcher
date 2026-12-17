@@ -10,10 +10,11 @@ source.include_exts = py,png,jpg,kv,atlas,tflite,bin,yaml,txt,ttf,otf,wav,mp4,js
 source.exclude_dirs = bin,data,export,.git,__pycache__,build,dist,tests
 source.exclude_patterns = ui/*.pyc, *.pyc, .DS_Store
 
-version = 0.1.1
+version = 0.2.0
 
 # 依赖（Android 端由 p4a 编译）
-requirements = python3,kivy,numpy,opencv,pyyaml,audiostream,pyjnius,android
+# tflite-runtime：离线运行 YAMNet（鼾声/人声识别）与 MoveNet（人体 17 关键点）
+requirements = python3,kivy,numpy,opencv,pyyaml,audiostream,pyjnius,android,tflite-runtime
 
 # 横竖屏（竖屏，与界面一致）
 orientation = portrait
