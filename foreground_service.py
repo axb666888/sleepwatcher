@@ -90,6 +90,21 @@ def stop_foreground():
         pass
 
 
+def set_keep_screen_on(on=True):
+    """监测期间保持屏幕常亮：应用处于前台时系统不会限制麦克风/相机使用（Android 14 后台限制）。"""
+    if not IS_ANDROID:
+        return
+    try:
+        from android import mActivity
+        win = mActivity.getWindow()
+        if on:
+            win.addFlags(128)  # WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        else:
+            win.clearFlags(128)
+    except Exception:
+        pass
+
+
 def open_battery_settings():
     """跳转系统电池优化白名单设置，引导用户允许后台常驻。"""
     if not IS_ANDROID:
