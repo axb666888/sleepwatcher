@@ -55,7 +55,8 @@ import config_loader
 from storage_manager import StorageManager, compute_stats, fmt_ts, fmt_duration, event_type_name
 from monitor_controller import MonitorController
 from foreground_service import (IS_ANDROID, request_monitor_permissions, monitor_permissions_granted,
-                               start_foreground, stop_foreground, open_battery_settings)
+                               start_foreground, stop_foreground, open_battery_settings,
+                               set_keep_screen_on)
 from widgets import ScopeWidget, TimelineWidget, TrendWidget
 
 # 让 KV 能直接引用自定义组件
@@ -260,7 +261,12 @@ class SleepWatcherApp(App):
             self.cfg['motion_threshold'] = self._motion_sens_to_thr(ms.ids.slider_motion.value)
         except Exception:
             pass
-        ok = self.controller.start()
+        try:
+            ok = self.controller.start()
+        except Exception as e:
+            ok = False
+            self.toast('启动失败：%s' % str(e)[:70])
+            return
         if not ok:
             self.toast('启动失败：当前已在监测中')
             return
@@ -271,6 +277,7 @@ class SleepWatcherApp(App):
             pass
         if IS_ANDROID:
             try:
+                set_keep_screen_on(True)
                 start_foreground('SleepWatcher', '睡眠监测运行中（本地离线）')
             except Exception:
                 pass
@@ -279,6 +286,11 @@ class SleepWatcherApp(App):
     def stop_monitor(self):
         if self.controller is None:
             return
+        n_events = 0
+        try:
+            n_events = len(self.controller.get_all_events())
+        except Exception:
+            pass
         try:
             self.controller.stop()
         except Exception:
@@ -288,10 +300,16 @@ class SleepWatcherApp(App):
             self.sm.get_screen('monitor').ids.lbl_status.text = '状态：已停止'
             self.sm.get_screen('monitor').ids.preview_placeholder.opacity = 1
             self.sm.get_screen('monitor').ids.preview_img.texture = None
+            self.sm.get_screen('monitor').ids.lbl_diag.text = '诊断：已停止，本次记录 %d 条事件' % n_events
         except Exception:
             pass
+        if n_events:
+            self.toast('监测已停止，本次记录 %d 条事件（可到“报告/回放”查看）' % n_events)
+        else:
+            self.toast('监测已停止，本次未检测到事件')
         if IS_ANDROID:
             try:
+                set_keep_screen_on(False)
                 stop_foreground()
             except Exception:
                 pass
@@ -334,6 +352,10 @@ class SleepWatcherApp(App):
         frame = c.get_preview()
         if frame is not None:
             self._update_preview(frame)
+        try:
+            ids.lbl_diag.text = '诊断：' + c.diag_text()
+        except Exception:
+            pass
         self._update_storage_label()
 
     def _update_preview(self, frame):
