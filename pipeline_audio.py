@@ -4,13 +4,23 @@ import os
 import time
 import wave
 import queue
+import ssl
+import hashlib
 import tempfile
+import threading
 import subprocess
 from pathlib import Path
 
 import numpy as np
 
-from config_loader import get_asset_path, is_android
+from config_loader import get_asset_path, get_app_root, get_native_lib_dir, is_android
+
+WHISPER_MODEL_NAME = 'ggml-base-q5_1.bin'
+WHISPER_MODEL_SHA256 = '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898'
+WHISPER_MODEL_URLS = (
+    'https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/' + WHISPER_MODEL_NAME,
+    'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/' + WHISPER_MODEL_NAME,
+)
 
 
 def rms_of(samples):
@@ -53,7 +63,15 @@ class AudioPipeline:
         self.whisper_bin = None
         self.whisper_model = None
         self.transcribe_ok = False
+        self._dl_running = False
+        self._tr_queue = queue.Queue(maxsize=2)
         self._find_whisper()
+        # 后台转写线程：whisper 推理较慢，不能阻塞音频采集/分类主循环
+        try:
+            self._tr_thread = threading.Thread(target=self._transcribe_worker, name='whisper-tr', daemon=True)
+            self._tr_thread.start()
+        except Exception:
+            self._tr_thread = None
 
     # ---------- 打开 / 关闭 ----------
     def open(self):
@@ -392,28 +410,171 @@ class AudioPipeline:
         return {'label': 'noise', 'conf': round(top_score, 3), 'rms': round(rms, 4)}
 
     # ---------- 梦话转写 ----------
+    def _model_dirs(self):
+        dirs = []
+        if self.root:
+            dirs.append(Path(self.root) / 'assets' / 'whisper')
+        dirs.append(Path(__file__).resolve().parent / 'assets' / 'whisper')
+        try:
+            dirs.append(Path(get_app_root()) / 'models' / 'whisper')
+            dirs.append(Path(get_app_root()) / 'assets' / 'whisper')
+        except Exception:
+            pass
+        return dirs
+
     def _find_whisper(self):
-        names_bin = ('whisper-cli.exe', 'whisper-cli', 'main.exe', 'main')
-        for name in names_bin:
-            p = Path(get_asset_path('whisper', name, root=self.root))
-            if p.exists():
-                self.whisper_bin = str(p)
+        # 1) 二进制：Android 优先使用内置 libwhispercli.so（APK lib/arm64-v8a）
+        nd = get_native_lib_dir()
+        if nd:
+            for name in ('libwhispercli.so', 'libwhisper.so'):
+                p = Path(nd) / name
+                if p.exists():
+                    self.whisper_bin = str(p)
+                    try:
+                        os.chmod(self.whisper_bin, 0o755)
+                    except Exception:
+                        pass
+                    break
+        if not self.whisper_bin:
+            names_bin = ('whisper-cli.exe', 'whisper-cli', 'main.exe', 'main')
+            for name in names_bin:
+                p = Path(get_asset_path('whisper', name, root=self.root))
+                if p.exists():
+                    self.whisper_bin = str(p)
+                    try:
+                        os.chmod(self.whisper_bin, 0o755)
+                    except Exception:
+                        pass
+                    break
+        # 2) 模型：assets 内置 → 应用可写目录（首次使用自动下载）
+        names_model = ('ggml-tiny-q5_1.bin', 'ggml-tiny.en-q5_1.bin', 'ggml-tiny.bin',
+                       WHISPER_MODEL_NAME, 'ggml-base.bin')
+        for d in self._model_dirs():
+            if not d.is_dir():
+                continue
+            for name in names_model:
+                p = d / name
                 try:
-                    os.chmod(self.whisper_bin, 0o755)
+                    if p.exists() and p.stat().st_size > 10 * 1024 * 1024:
+                        self.whisper_model = str(p)
+                        break
                 except Exception:
                     pass
-                break
-        names_model = ('ggml-tiny-q5_1.bin', 'ggml-tiny.en-q5_1.bin', 'ggml-tiny.bin',
-                       'ggml-base-q5_1.bin', 'ggml-base.bin')
-        for name in names_model:
-            p = Path(get_asset_path('whisper', name, root=self.root))
-            if p.exists():
-                self.whisper_model = str(p)
+            if self.whisper_model:
                 break
         self.transcribe_ok = bool(self.whisper_bin and self.whisper_model)
+        if self.whisper_bin and not self.whisper_model and self.cfg.get('whisper_auto_download', True):
+            self._start_model_download()
+
+    def _start_model_download(self):
+        if self._dl_running:
+            return
+        self._dl_running = True
+        try:
+            t = threading.Thread(target=self._download_model_worker, name='whisper-dl', daemon=True)
+            t.start()
+        except Exception:
+            self._dl_running = False
+
+    def _download_model_worker(self):
+        tmp = None
+        try:
+            d = Path(get_app_root()) / 'models' / 'whisper'
+            d.mkdir(parents=True, exist_ok=True)
+            final = d / WHISPER_MODEL_NAME
+            tmp = d / (WHISPER_MODEL_NAME + '.part')
+            try:
+                import urllib.request
+                ctx = ssl._create_unverified_context()  # 下载后校验 SHA256，不依赖系统 CA
+                for url in WHISPER_MODEL_URLS:
+                    try:
+                        req = urllib.request.Request(url, headers={'User-Agent': 'SleepWatcher/0.3'})
+                        h = hashlib.sha256()
+                        size = 0
+                        with urllib.request.urlopen(req, timeout=30, context=ctx) as r, open(str(tmp), 'wb') as f:
+                            while True:
+                                chunk = r.read(65536)
+                                if not chunk:
+                                    break
+                                f.write(chunk)
+                                h.update(chunk)
+                                size += len(chunk)
+                        if size > 20 * 1024 * 1024 and h.hexdigest().lower() == WHISPER_MODEL_SHA256:
+                            os.replace(str(tmp), str(final))
+                            self.whisper_model = str(final)
+                            self.transcribe_ok = True
+                            print('WHISPER model ready:', final)
+                            break
+                        print('WHISPER model checksum/size mismatch', url, size)
+                    except Exception as e:
+                        print('WHISPER download failed', url, repr(e))
+            except Exception as e:
+                print('WHISPER download error', repr(e))
+        except Exception as e:
+            print('WHISPER download error', repr(e))
+        finally:
+            try:
+                if tmp is not None and os.path.exists(str(tmp)):
+                    os.remove(str(tmp))
+            except Exception:
+                pass
+            self._dl_running = False
+
+    def _transcribe_worker(self):
+        while True:
+            win = self._tr_queue.get()
+            if win is None:
+                break
+            if not self.transcribe_ok:
+                continue
+            try:
+                txt = self._run_whisper(win)
+            except Exception:
+                txt = ''
+            self.last_transcribe_ts = time.time()
+            self.last_transcript = txt
+
+    def _run_whisper(self, win):
+        """同步执行一次 whisper.cpp 转写（只应由后台线程或测试直接调用）。"""
+        if win is None or len(win) == 0:
+            return ''
+        wav_path = None
+        txt_path = None
+        try:
+            fd, wav_path = tempfile.mkstemp(suffix='.wav', prefix='sw_talk_')
+            os.close(fd)
+            with wave.open(wav_path, 'wb') as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(self.sr)
+                w.writeframes(np.asarray(win, dtype=np.int16).tobytes())
+            prefix = wav_path[:-4]
+            txt_path = prefix + '.txt'
+            cmd = [
+                self.whisper_bin, '-m', self.whisper_model, '-f', wav_path,
+                '-l', str(self.cfg.get('whisper_language', 'zh')),
+                '-t', '4', '-nt', '-np', '-otxt', '-of', prefix,
+            ]
+            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=40)
+            txt = ''
+            if os.path.exists(txt_path):
+                txt = Path(txt_path).read_text(encoding='utf-8', errors='ignore')
+            txt = ' '.join(txt.replace('\n', ' ').split()).strip()
+            if txt in ('', '.', '。', '谢谢', '谢谢观看', '字幕', '谢谢大家', '[BLANK_AUDIO]'):
+                txt = ''
+            return txt
+        except Exception:
+            return ''
+        finally:
+            for p in (wav_path, txt_path):
+                try:
+                    if p and os.path.exists(p):
+                        os.remove(p)
+                except Exception:
+                    pass
 
     def transcribe(self, window=None):
-        """本地 whisper.cpp 转写，返回文本；不可用/失败返回空字符串。"""
+        """提交一段音频到后台 whisper 转写，立即返回上一次的转写结果（不阻塞采集循环）。"""
         if not self.cfg.get('enable_speech_transcribe', True):
             return ''
         if not self.transcribe_ok:
@@ -424,42 +585,9 @@ class AudioPipeline:
         now = time.time()
         if now - self.last_transcribe_ts < 1.2:
             return self.last_transcript
-        wav_path = None
-        txt_path = None
+        self.last_transcribe_ts = now
         try:
-            fd, wav_path = tempfile.mkstemp(suffix='.wav', prefix='sw_talk_')
-            os.close(fd)
-            with wave.open(wav_path, 'wb') as w:
-                w.setnchannels(1)
-                w.setsampwidth(2)
-                w.setframerate(self.sr)
-                w.writeframes(win.astype(np.int16).tobytes())
-            prefix = wav_path[:-4]
-            txt_path = prefix + '.txt'
-            cmd = [
-                self.whisper_bin, '-m', self.whisper_model, '-f', wav_path,
-                '-l', str(self.cfg.get('whisper_language', 'zh')),
-                '-nt', '-np', '-otxt', '-of', prefix,
-            ]
-            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
-            txt = ''
-            if os.path.exists(txt_path):
-                txt = Path(txt_path).read_text(encoding='utf-8', errors='ignore')
-            txt = ' '.join(txt.replace('\n', ' ').split()).strip()
-            # 过滤常见幻觉/无意义输出
-            if txt in ('', '.', '。', '谢谢', '谢谢观看', '字幕', '谢谢大家'):
-                txt = ''
-            self.last_transcribe_ts = now
-            self.last_transcript = txt
-            return txt
+            self._tr_queue.put_nowait(np.array(win, dtype=np.int16, copy=True))
         except Exception:
-            self.last_transcribe_ts = now
-            self.last_transcript = ''
-            return ''
-        finally:
-            for p in (wav_path, txt_path):
-                try:
-                    if p and os.path.exists(p):
-                        os.remove(p)
-                except Exception:
-                    pass
+            pass
+        return self.last_transcript
