@@ -67,12 +67,14 @@ jobs:
 
       - name: Build native tools (FFmpeg + whisper.cpp)
         run: |
+          set -euo pipefail
           export ANDROID_HOME=$ANDROID_SDK_ROOT
-          bash scripts/build_native_tools.sh 2>&1 | tee native-build.log
+          bash -x scripts/build_native_tools.sh 2>&1 | tee native-build.log
         shell: bash
 
       - name: Build debug APK
         run: |
+          set -euo pipefail
           export ANDROID_HOME=$ANDROID_SDK_ROOT
           buildozer -v android debug 2>&1 | tee build.log
         shell: bash
