@@ -21,6 +21,8 @@ WHISPER_MODEL_URLS = (
     'https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/' + WHISPER_MODEL_NAME,
     'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/' + WHISPER_MODEL_NAME,
 )
+_DL_LOCK = threading.Lock()
+_DL_ACTIVE = [False]
 
 
 def rms_of(samples):
@@ -40,7 +42,9 @@ class AudioPipeline:
         self.window_sec = float(cfg.get('audio_window_seconds', 1.5))
         self.window_samples = max(self.block_samples, int(self.sr * self.window_sec))
         self.backend = 'none'
+        self.audio_error = ''
         self._closed = False
+        self._ar = None
         self._pa = None
         self._pa_stream = None
         self._sd_stream = None
@@ -76,9 +80,23 @@ class AudioPipeline:
     # ---------- 打开 / 关闭 ----------
     def open(self):
         self._closed = False
-        if is_android() and self._open_audiostream():
-            self.backend = 'audiostream'
-            return True
+        if is_android():
+            # 1) 原生 AudioRecord（真机最稳）
+            try:
+                from audio_android import AndroidAudioRecord
+                ar = AndroidAudioRecord(sample_rate=self.sr, block_samples=self.block_samples)
+                if ar.open():
+                    self._ar = ar
+                    self.backend = 'audiorecord'
+                    return True
+                else:
+                    self.audio_error = getattr(ar, 'error', '')
+            except Exception as e:
+                self.audio_error = repr(e)
+            # 2) p4a audiostream 兜底
+            if self._open_audiostream():
+                self.backend = 'audiostream'
+                return True
         if self._open_pyaudio():
             self.backend = 'pyaudio'
             return True
@@ -90,6 +108,12 @@ class AudioPipeline:
 
     def close(self):
         self._closed = True
+        try:
+            if self._ar is not None:
+                self._ar.close()
+        except Exception:
+            pass
+        self._ar = None
         try:
             if self._pa_stream is not None:
                 self._pa_stream.stop_stream()
@@ -165,6 +189,8 @@ class AudioPipeline:
         if self._closed:
             return None
         try:
+            if self.backend == 'audiorecord' and self._ar is not None:
+                return self._ar.read_block()
             if self.backend == 'pyaudio':
                 data = self._pa_stream.read(self.block_samples, exception_on_overflow=False)
                 return np.frombuffer(data, dtype=np.int16)[: self.block_samples].copy()
@@ -467,14 +493,20 @@ class AudioPipeline:
             self._start_model_download()
 
     def _start_model_download(self):
-        if self._dl_running:
-            return
-        self._dl_running = True
+        # 全局只允许一个下载线程（避免界面构建和点击开始时重复下载同一 .part 文件）
+        with _DL_LOCK:
+            if _DL_ACTIVE[0]:
+                self._dl_running = True
+                return
+            _DL_ACTIVE[0] = True
+            self._dl_running = True
         try:
             t = threading.Thread(target=self._download_model_worker, name='whisper-dl', daemon=True)
             t.start()
         except Exception:
             self._dl_running = False
+            with _DL_LOCK:
+                _DL_ACTIVE[0] = False
 
     def _download_model_worker(self):
         tmp = None
@@ -519,6 +551,8 @@ class AudioPipeline:
             except Exception:
                 pass
             self._dl_running = False
+            with _DL_LOCK:
+                _DL_ACTIVE[0] = False
 
     def _transcribe_worker(self):
         while True:
