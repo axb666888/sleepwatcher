@@ -22,6 +22,7 @@ DEFAULT_CONFIG = {
     'camera_fps': 8,
     'camera_width': 640,
     'camera_height': 480,
+    'camera_rotate': 90,
     'camera_mirror': False,
     'motion_consecutive_frames': 3,
     'noise_floor_calibration_seconds': 10,
