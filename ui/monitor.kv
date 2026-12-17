@@ -78,17 +78,27 @@
         # ---------- 摄像头预览 ----------
         FloatLayout:
             size_hint_y: 0.32
+            canvas.before:
+                Color:
+                    rgba: 0.08, 0.09, 0.13, 1
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
             Image:
                 id: preview_img
                 size_hint: 1, 1
                 pos_hint: {'x': 0, 'y': 0}
                 allow_stretch: True
                 keep_ratio: True
+                opacity: 1 if self.texture else 0
             Label:
                 id: preview_placeholder
-                text: '摄像头预览\n（开始监测后显示画面）'
+                text: '摄像头预览\n开始监测后显示画面'
                 color: 0.45, 0.5, 0.6, 1
                 font_size: '13sp'
+                halign: 'center'
+                valign: 'middle'
+                text_size: self.size
 
         # ---------- 波形 + 体动曲线 ----------
         ScopeWidget:
@@ -113,16 +123,20 @@
             font_size: '11sp'
 
         # ---------- 灵敏度 ----------
-        BoxLayout:
+        GridLayout:
+            cols: 3
             size_hint_y: None
-            height: dp(34)
-            spacing: dp(6)
+            height: dp(88)
+            row_default_height: dp(44)
+            row_force_default: True
+            spacing: dp(4), dp(2)
             Label:
                 text: '音频灵敏度'
-                size_hint_x: None
-                width: dp(84)
                 font_size: '12sp'
                 color: 0.85, 0.88, 0.95, 1
+                halign: 'left'
+                valign: 'middle'
+                text_size: self.size
             Slider:
                 id: slider_audio
                 min: 0
@@ -132,21 +146,18 @@
             Label:
                 id: lbl_audio_sens
                 text: '0.50'
-                size_hint_x: None
-                width: dp(44)
                 font_size: '12sp'
                 color: 0.85, 0.88, 0.95, 1
-
-        BoxLayout:
-            size_hint_y: None
-            height: dp(34)
-            spacing: dp(6)
+                halign: 'right'
+                valign: 'middle'
+                text_size: self.size
             Label:
                 text: '动作灵敏度'
-                size_hint_x: None
-                width: dp(84)
                 font_size: '12sp'
                 color: 0.85, 0.88, 0.95, 1
+                halign: 'left'
+                valign: 'middle'
+                text_size: self.size
             Slider:
                 id: slider_motion
                 min: 0
@@ -156,10 +167,11 @@
             Label:
                 id: lbl_motion_sens
                 text: '0.50'
-                size_hint_x: None
-                width: dp(44)
                 font_size: '12sp'
                 color: 0.85, 0.88, 0.95, 1
+                halign: 'right'
+                valign: 'middle'
+                text_size: self.size
 
         # ---------- 底部按钮 ----------
         BoxLayout:
