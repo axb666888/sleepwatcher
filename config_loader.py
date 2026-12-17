@@ -30,8 +30,29 @@ DEFAULT_CONFIG = {
     'min_free_mb': 200,
     'enable_pose': True,
     'whisper_language': 'zh',
+    'whisper_auto_download': True,
     'ffmpeg_path': '',
 }
+
+_NATIVE_LIB_DIR = None
+
+
+def get_native_lib_dir():
+    """Android 应用 native 库目录（lib/arm64-v8a，APK 安装后解压的 .so 所在只读可执行目录）。"""
+    global _NATIVE_LIB_DIR
+    if _NATIVE_LIB_DIR:
+        return _NATIVE_LIB_DIR
+    if not is_android():
+        return ''
+    try:
+        from jnius import autoclass
+        act = autoclass('org.kivy.android.PythonActivity').mActivity
+        d = act.getApplicationInfo().nativeLibraryDir
+        if d:
+            _NATIVE_LIB_DIR = str(d)
+        return _NATIVE_LIB_DIR or ''
+    except Exception:
+        return ''
 
 
 def is_android():
