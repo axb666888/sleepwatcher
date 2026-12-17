@@ -157,6 +157,12 @@ class SleepWatcherApp(App):
 
     def on_stop(self):
         try:
+            if config_loader.is_android():
+                import android_video
+                android_video.close_video()
+        except Exception:
+            pass
+        try:
             if self.controller and self.controller.running:
                 self.stop_monitor()
         except Exception:
@@ -364,6 +370,12 @@ class SleepWatcherApp(App):
 
     # ------------------------------------------------------------ 报告 / 回放
     def show_screen(self, name):
+        if name != 'report' and config_loader.is_android():
+            try:
+                import android_video
+                android_video.close_video()
+            except Exception:
+                pass
         if name == 'report':
             date = self.controller.date_str or time.strftime('%Y-%m-%d')
             self.refresh_report(date)
@@ -448,6 +460,19 @@ class SleepWatcherApp(App):
         clip = str(ev.get('clip_path', '') or '')
         if not clip or not os.path.exists(clip):
             self.toast('该事件没有可用的媒体片段')
+            return
+        if config_loader.is_android():
+            # Android 用原生 VideoView 浮层回放（Kivy VideoPlayer 缺 ffpyplayer 后端不可用）
+            try:
+                import android_video
+                rs = self.sm.get_screen('report')
+                rs.ids.lbl_video.text = '回放：%s  %s' % (
+                    fmt_ts(ev.get('ts_start', 0)), event_type_name(ev.get('type', '')))
+                ok = android_video.play_video(clip, float(ev.get('offset', 0.0) or 0.0))
+                if not ok:
+                    self.toast('播放器打开失败')
+            except Exception:
+                self.toast('播放器打开失败')
             return
         try:
             rs = self.sm.get_screen('report')
