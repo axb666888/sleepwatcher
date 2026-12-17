@@ -15,6 +15,7 @@ camera_index: 0                  # 摄像头编号
 camera_fps: 8                    # 视频分析帧率
 camera_width: 640
 camera_height: 480
+camera_rotate: 90                # 预览帧旋转角度（90 = 后置摄像头竖屏；前置可试 270）
 camera_mirror: false
 motion_consecutive_frames: 3     # 连续 N 帧超过阈值才判定体动
 noise_floor_calibration_seconds: 10   # 启动后底噪校准时长（秒）
