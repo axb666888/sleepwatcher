@@ -555,7 +555,7 @@ class AudioPipeline:
                 '-l', str(self.cfg.get('whisper_language', 'zh')),
                 '-t', '4', '-nt', '-np', '-otxt', '-of', prefix,
             ]
-            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=40)
+            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
             txt = ''
             if os.path.exists(txt_path):
                 txt = Path(txt_path).read_text(encoding='utf-8', errors='ignore')
