@@ -30,6 +30,34 @@ jobs:
           python -m pip install --upgrade pip
           pip install buildozer "cython<3"
 
+      - name: Prepare Android SDK
+        run: |
+          set -x
+          SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          echo "SDK=$SDK"
+          ls "$SDK"
+          ls "$SDK/cmdline-tools" || true
+          if [ ! -d "$SDK/cmdline-tools/latest" ]; then
+            ver=$(ls "$SDK/cmdline-tools" | head -n1)
+            sudo ln -sfn "$SDK/cmdline-tools/$ver" "$SDK/cmdline-tools/latest"
+          fi
+          if [ -L "$SDK/tools" ]; then
+            sudo rm -f "$SDK/tools"
+          elif [ -d "$SDK/tools" ]; then
+            sudo rm -rf "$SDK/tools"
+          fi
+          sudo ln -sfn "$SDK/cmdline-tools/latest" "$SDK/tools"
+          sudo chown -R "$(id -un):$(id -gn)" "$SDK" || true
+          mkdir -p ~/.buildozer/android/platform
+          ln -sfn "$SDK" ~/.buildozer/android/platform/android-sdk
+          ls "$SDK/ndk" || true
+          ls "$SDK/build-tools" || true
+          ls "$SDK/platforms" || true
+          if [ -d "$SDK/ndk/25.2.9519653" ]; then
+            ln -sfn "$SDK/ndk/25.2.9519653" ~/.buildozer/android/platform/android-ndk-r25b
+          fi
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses > /dev/null || true
+
       - name: Cache buildozer/Android SDK
         uses: actions/cache@v4
         with:
