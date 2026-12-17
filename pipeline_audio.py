@@ -317,7 +317,7 @@ class AudioPipeline:
                 low = l.lower()
                 if 'snor' in low:
                     snore_idx.append(i)
-                elif 'speech' in low or 'talk' in low or 'conversation' in low:
+                elif 'speech' in low or 'talk' in low or 'conversation' in low or 'whisper' in low:
                     speech_idx.append(i)
             return snore_idx, speech_idx
         if n == 521:
@@ -350,14 +350,15 @@ class AudioPipeline:
         x = win.astype(np.float32) / 32768.0
         shape = [int(d) for d in self.inp['shape']]
         dtype = self.inp['dtype']
-        if len(shape) == 2 and shape[1] >= 4000:
-            # 波形输入（如 YAMNet [1, 15600]）
-            n = shape[1]
+        is_wave = (len(shape) == 2 and shape[1] >= 4000) or (len(shape) == 1 and shape[0] >= 4000)
+        if is_wave:
+            # 波形输入（如 YAMNet [15600] 或 [1, 15600]）
+            n = shape[-1]
             if len(x) >= n:
                 xin = x[-n:]
             else:
                 xin = np.concatenate([np.zeros(n - len(x), dtype=np.float32), x])
-            xin = xin.reshape(1, n).astype(dtype)
+            xin = xin.reshape(shape).astype(dtype)
         elif len(shape) >= 3 and shape[-1] <= 256:
             # 频谱输入（如 [1, 96, 64]）
             frames = shape[1] if len(shape) == 3 else shape[1]
