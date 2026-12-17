@@ -1,13 +1,11 @@
 # -*- coding: utf-8 -*-
 """Android 摄像头采集（系统 Camera1 API + pyjnius）。
 
-原理：
-  - Java 层 Camera.open() + setPreviewCallback() 在预览回调里拿到 NV21 字节；
-  - 回调线程里只做“保存最新一帧引用”，避免在 UI 线程做重计算；
-  - 业务线程调用 get_frame() 时把最新 NV21 转成 BGR numpy 帧（OpenCV 转换，C 速度），
-    并按配置旋转 / 镜像，得到竖屏方向正确的画面，供预览显示、录制和姿态识别共用。
-
-仅 Android 使用；桌面端仍走 OpenCV VideoCapture。
+真机兼容性关键点：
+  - 在 Android UI 线程打开 Camera，并用一个 1x1 像素的隐藏 SurfaceView 的 SurfaceHolder 作为预览目标；
+    （很多真机不允许用 SurfaceTexture(0) 这种“无消费端”假 Surface，startPreview 会失败或回调停住）
+  - surfaceCreated 回调里调用 setPreviewDisplay(holder) → setPreviewCallback() → startPreview()；
+  - onPreviewFrame 回调里只保存 NV21 ByteArray 引用，业务线程 get_frame() 时再转 BGR / 旋转 / 镜像。
 """
 import threading
 import time
@@ -27,7 +25,8 @@ class AndroidCamera:
         self.height = self.req_h
         self._cam = None
         self._cb = None
-        self._st = None
+        self._holder_cb = None
+        self._sv = None
         self._lock = threading.Lock()
         self._raw = None
         self._seq = 0
@@ -45,80 +44,160 @@ class AndroidCamera:
             self.error = 'pyjnius unavailable: %r' % (e,)
             return False
         try:
-            Camera = autoclass('android.hardware.Camera')
-            cam = Camera.open(self.index)
-            if cam is None:
-                self.error = 'Camera.open returned null'
-                return False
-            params = cam.getParameters()
-            # 选择最接近请求尺寸的预览分辨率（不超过请求值优先）
-            best = None
-            try:
-                sizes = params.getSupportedPreviewSizes()
-                cands = []
-                for i in range(sizes.size()):
-                    s = sizes.get(i)
-                    cands.append((int(s.width), int(s.height)))
-                target_area = self.req_w * self.req_h
-                cands.sort(key=lambda wh: (0 if wh[0] <= self.req_w and wh[1] <= self.req_h else 1,
-                                           abs(wh[0] * wh[1] - target_area)))
-                if cands:
-                    best = cands[0]
-            except Exception:
-                best = None
-            if best:
-                w, h = best
-                try:
-                    params.setPreviewSize(w, h)
-                except Exception:
-                    w, h = self.req_w, self.req_h
-            else:
-                w, h = self.req_w, self.req_h
-            # NV21（Android 默认预览格式 17）
-            try:
-                params.setPreviewFormat(17)
-            except Exception:
-                pass
-            # 连续对焦（若支持）
-            try:
-                modes = params.getSupportedFocusModes()
-                if modes is not None and modes.contains('continuous-video'):
-                    params.setFocusMode('continuous-video')
-            except Exception:
-                pass
-            try:
-                cam.setParameters(params)
-            except Exception:
-                pass
-            self.width, self.height = w, h
-            self._cam = cam
-            self._closed = False
+            activity = autoclass('org.kivy.android.PythonActivity').mActivity
 
+            def _mk_runnable(fn):
+                class _R(PythonJavaClass):
+                    __javainterfaces__ = ['java/lang/Runnable']
+                    __javacontext__ = 'app'
+
+                    @java_method('()V')
+                    def run(self):
+                        try:
+                            fn()
+                        except Exception as e:
+                            self.error = 'ui task: %r' % (e,)
+                return _R()
+
+            holder = {}
+            done = threading.Event()
+            self.error = ''
+            self._closed = False
             owner = self
 
-            class _PreviewCB(PythonJavaClass):
-                __javainterfaces__ = ['android/hardware/Camera$PreviewCallback']
-                __javacontext__ = 'app'
-
-                @java_method('([BLandroid/hardware/Camera;)V')
-                def onPreviewFrame(self, data, camera):
-                    # 在回调线程里只存引用，不做任何重计算
-                    if owner._closed:
+            def _open_on_ui():
+                try:
+                    Camera = autoclass('android.hardware.Camera')
+                    cam = Camera.open(owner.index)
+                    if cam is None:
+                        owner.error = 'Camera.open returned null'
+                        done.set()
                         return
-                    owner._raw = data
-                    owner._seq += 1
-                    owner._last_ts = time.time()
+                    params = cam.getParameters()
+                    best = None
+                    try:
+                        sizes = list(params.getSupportedPreviewSizes())
+                        cands = [(int(s.getWidth()), int(s.getHeight())) for s in sizes]
+                        target_area = owner.req_w * owner.req_h
+                        cands.sort(key=lambda wh: (0 if wh[0] <= owner.req_w and wh[1] <= owner.req_h else 1,
+                                                   abs(wh[0] * wh[1] - target_area)))
+                        if cands:
+                            best = cands[0]
+                    except Exception:
+                        best = None
+                    if best:
+                        w, h = best
+                        try:
+                            params.setPreviewSize(w, h)
+                        except Exception:
+                            w, h = owner.req_w, owner.req_h
+                    else:
+                        w, h = owner.req_w, owner.req_h
+                    try:
+                        params.setPreviewFormat(17)  # NV21
+                    except Exception:
+                        pass
+                    try:
+                        modes = params.getSupportedFocusModes()
+                        if modes is not None and modes.contains('continuous-video'):
+                            params.setFocusMode('continuous-video')
+                    except Exception:
+                        pass
+                    try:
+                        cam.setParameters(params)
+                    except Exception:
+                        pass
+                    owner.width, owner.height = w, h
+                    owner._cam = cam
+                    holder['cam'] = cam
 
-            self._cb = _PreviewCB()
-            cam.setPreviewCallback(self._cb)
-            # 没有 SurfaceView 时，用一个不显示的 SurfaceTexture 作为预览目标，回调才会持续出帧
-            try:
-                SurfaceTexture = autoclass('android.graphics.SurfaceTexture')
-                self._st = SurfaceTexture(0)
-                cam.setPreviewTexture(self._st)
-            except Exception:
-                self._st = None
-            cam.startPreview()
+                    class _PreviewCB(PythonJavaClass):
+                        __javainterfaces__ = ['android/hardware/Camera$PreviewCallback']
+                        __javacontext__ = 'app'
+
+                        @java_method('([BLandroid/hardware/Camera;)V')
+                        def onPreviewFrame(self, data, camera):
+                            if owner._closed:
+                                return
+                            owner._raw = data
+                            owner._seq += 1
+                            owner._last_ts = time.time()
+
+                    cb = _PreviewCB()
+                    owner._cb = cb
+                    holder['cb'] = cb
+
+                    SurfaceView = autoclass('android.view.SurfaceView')
+                    SurfaceHolderCallback = autoclass('android.view.SurfaceHolder$Callback')
+                    sv = SurfaceView(activity)
+                    owner._sv = sv
+                    holder['sv'] = sv
+
+                    class _HolderCB(PythonJavaClass):
+                        __javainterfaces__ = ['android/view/SurfaceHolder$Callback']
+                        __javacontext__ = 'app'
+
+                        @java_method('(Landroid/view/SurfaceHolder;)V')
+                        def surfaceCreated(self, hld):
+                            try:
+                                owner._cam.setPreviewDisplay(hld)
+                                owner._cam.setPreviewCallback(owner._cb)
+                                owner._cam.startPreview()
+                            except Exception as e:
+                                owner.error = 'startPreview: %r' % (e,)
+                            done.set()
+
+                        @java_method('(Landroid/view/SurfaceHolder;III)V')
+                        def surfaceChanged(self, hld, fmt, width, height):
+                            pass
+
+                        @java_method('(Landroid/view/SurfaceHolder;)V')
+                        def surfaceDestroyed(self, hld):
+                            pass
+
+                    hcb = _HolderCB()
+                    owner._holder_cb = hcb
+                    holder['hcb'] = hcb
+                    sv.getHolder().addCallback(hcb)
+
+                    # 1x1 像素放到屏幕左上角，基本不可见，仅用于给相机提供合法 Surface
+                    FrameLayout = autoclass('android.widget.FrameLayout')
+                    FLParams = autoclass('android.widget.FrameLayout$LayoutParams')
+                    Gravity = autoclass('android.view.Gravity')
+                    lp = FLParams(1, 1)
+                    lp.gravity = Gravity.TOP | Gravity.LEFT
+                    activity.addContentView(sv, lp)
+                    h = sv.getHolder()
+                    if h is not None and h.getSurface() is not None and h.getSurface().isValid():
+                        try:
+                            cam.setPreviewDisplay(h)
+                            cam.setPreviewCallback(cb)
+                            cam.startPreview()
+                            done.set()
+                        except Exception as e:
+                            owner.error = 'startPreview(now): %r' % (e,)
+                            done.set()
+                except Exception as e:
+                    owner.error = 'open: %r' % (e,)
+                    try:
+                        owner.close()
+                    except Exception:
+                        pass
+                    done.set()
+
+            task = _mk_runnable(_open_on_ui)
+            holder['task'] = task
+            self._ui_holder = holder
+            activity.runOnUiThread(task)
+            ok = done.wait(6.0)
+            if not ok or self.error:
+                if not self.error:
+                    self.error = 'camera preview timeout'
+                try:
+                    self.close()
+                except Exception:
+                    pass
+                return False
             return True
         except Exception as e:
             self.error = repr(e)
@@ -207,22 +286,58 @@ class AndroidCamera:
         self._closed = True
         cam = self._cam
         self._cam = None
-        if cam is not None:
-            try:
-                cam.setPreviewCallback(None)
-            except Exception:
-                pass
-            try:
-                cam.stopPreview()
-            except Exception:
-                pass
-            try:
-                cam.release()
-            except Exception:
-                pass
+        sv = self._sv
+        self._sv = None
+        activity = None
         try:
-            self._st = None
+            from jnius import autoclass
+            activity = autoclass('org.kivy.android.PythonActivity').mActivity
         except Exception:
-            pass
+            activity = None
+
+        def _release():
+            if cam is not None:
+                try:
+                    cam.setPreviewCallback(None)
+                except Exception:
+                    pass
+                try:
+                    cam.stopPreview()
+                except Exception:
+                    pass
+                try:
+                    cam.release()
+                except Exception:
+                    pass
+            if sv is not None:
+                try:
+                    parent = sv.getParent()
+                    if parent is not None:
+                        parent.removeView(sv)
+                except Exception:
+                    pass
+
+        try:
+            if activity is not None:
+                from jnius import PythonJavaClass, java_method
+
+                class _Rel(PythonJavaClass):
+                    __javainterfaces__ = ['java/lang/Runnable']
+                    __javacontext__ = 'app'
+
+                    @java_method('()V')
+                    def run(self):
+                        _release()
+
+                activity.runOnUiThread(_Rel())
+            else:
+                _release()
+        except Exception:
+            try:
+                _release()
+            except Exception:
+                pass
+        self._holder_cb = None
         self._cb = None
         self._raw = None
+        self._ui_holder = None
