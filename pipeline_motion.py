@@ -86,6 +86,7 @@ class MotionPipeline:
             return False
 
     def _open_android_camera(self):
+        # Camera1 + 隐藏 1x1 SurfaceView 预览目标（真机与模拟器通用）
         try:
             from camera_android import AndroidCamera
             cam = AndroidCamera(index=self.index, width=self.width, height=self.height,
