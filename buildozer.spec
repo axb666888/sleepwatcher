@@ -7,10 +7,10 @@ package.domain = org
 
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,tflite,bin,yaml,txt,ttf,otf,wav,mp4,json
-source.exclude_dirs = bin,data,export,.git,__pycache__,build,dist,tests
+source.exclude_dirs = bin,data,export,.git,__pycache__,build,dist,tests,libs,native-build,scripts
 source.exclude_patterns = ui/*.pyc, *.pyc, .DS_Store
 
-version = 0.2.0
+version = 0.3.0
 
 # 依赖（Android 端由 p4a 编译）
 # tflite-runtime：离线运行 YAMNet（鼾声/人声识别）与 MoveNet（人体 17 关键点）
@@ -32,6 +32,10 @@ android.private_storage = True
 android.accept_sdk_license = True
 android.logcat_filters = *:S python:D
 android.presplash_color = #080A0F
+
+# CI 交叉编译的原生工具（由 scripts/build_native_tools.sh 生成）：
+# libffmpeg.so（FFmpeg CLI，录制/合成 mp4）、libwhispercli.so（whisper.cpp，梦话转写）
+android.add_libs_arm64_v8a = libs/arm64-v8a/*.so
 
 # 前台常驻服务（python-for-android PythonService），由 foreground_service.py 启动
 services = sleepwatcher_service:sleepwatcher_service.py
