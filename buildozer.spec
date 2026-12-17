@@ -21,6 +21,8 @@ fullscreen = 0
 
 # Android 打包参数
 android.api = 33
+android.build_tools_version = 34.0.0
+android.ndk = 25b
 android.minapi = 24
 android.ndk_api = 24
 android.archs = arm64-v8a
