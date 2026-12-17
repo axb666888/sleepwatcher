@@ -32,6 +32,8 @@ class MonitorController:
         self._last_transcribe_ts = 0.0
         self._last_transcript = ''
         self._first_event_notified = False
+        self.audio_blocks = 0
+        self.motion_frames = 0
 
     # ---------- 启动 / 停止 ----------
     def start(self):
@@ -43,6 +45,8 @@ class MonitorController:
         self.stop_reason = ''
         self.latest_audio = {}
         self.latest_motion = {}
+        self.audio_blocks = 0
+        self.motion_frames = 0
         self._persist_dirty = False
         self._stop_evt.clear()
 
@@ -124,6 +128,7 @@ class MonitorController:
             block = self.audio.read_block()
             if block is None:
                 continue
+            self.audio_blocks += 1
             ts = time.time()
             try:
                 if self.recorder is not None:
@@ -164,6 +169,7 @@ class MonitorController:
             try:
                 frame = self.motion.read_frame()
                 if frame is not None:
+                    self.motion_frames += 1
                     ts = time.time()
                     if self.recorder is not None:
                         self.recorder.push_frame(frame, ts)
@@ -296,3 +302,27 @@ class MonitorController:
 
     def stats(self):
         return compute_stats(self.get_all_events())
+
+    def diag_text(self):
+        """一行运行诊断：后端、实际采集计数、错误信息。"""
+        try:
+            a = self.audio
+            m = self.motion
+            parts = ['音频:%s(%d)' % (getattr(a, 'backend', '?'), int(self.audio_blocks)),
+                     '相机:%s(%d)' % (getattr(m, 'camera_backend', '?'), int(self.motion_frames))]
+            errs = []
+            ae = str(getattr(a, 'audio_error', '') or '')
+            if ae:
+                errs.append('音:' + ae[-50:])
+            ce = str(getattr(m, 'camera_error', '') or '')
+            cam = getattr(m, '_acam', None)
+            if not ce and cam is not None:
+                ce = str(getattr(cam, 'error', '') or '')
+            if ce:
+                errs.append('视:' + ce[-60:])
+            s = ' '.join(parts)
+            if errs:
+                s += ' ' + ' '.join(errs)
+            return s
+        except Exception:
+            return '诊断不可用'
