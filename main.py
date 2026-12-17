@@ -21,6 +21,8 @@ except Exception:
     pass
 
 from kivy.clock import Clock
+from kivy.core.text import LabelBase
+from kivy.core.window import Window
 from kivy.lang import Builder
 from kivy.app import App
 from kivy.metrics import dp
@@ -30,6 +32,24 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.uix.popup import Popup
+
+# ---- 全局中文字体：替换默认 Roboto，否则 Android 上中文全部显示为方块 ----
+_FONT_CANDIDATES = (
+    ROOT / 'assets' / 'fonts' / 'NotoSansSC-Regular.otf',
+    ROOT / 'assets' / 'fonts' / 'NotoSansSC-Regular.ttf',
+    ROOT / 'assets' / 'fonts' / 'NotoSansSC-VF.ttf',
+)
+for _fp in _FONT_CANDIDATES:
+    if _fp.exists():
+        try:
+            LabelBase.register(name='Roboto', fn_regular=str(_fp))
+        except Exception:
+            pass
+        break
+try:
+    Window.clearcolor = (0.04, 0.05, 0.08, 1)
+except Exception:
+    pass
 
 import config_loader
 from storage_manager import StorageManager, compute_stats, fmt_ts, fmt_duration, event_type_name
@@ -485,9 +505,9 @@ class SleepWatcherApp(App):
                         size_hint_y=None, height=dp(40))
             ids.days_list.add_widget(lbl)
         for d in days:
-            btn = Button(size_hint_y=None, height=dp(48), font_size='12sp',
+            btn = Button(size_hint_y=None, height=dp(56), font_size='11sp',
                          background_normal='', background_color=(0.12, 0.15, 0.22, 1),
-                         text='%s    打鼾 %s   梦话 %d   翻身 %d   (%.1f MB)' % (
+                         text='%s\n打鼾 %s · 梦话 %d · 翻身 %d · %.1fMB' % (
                              d['date'], fmt_duration(d['snore']), d['talking'], d['movement'],
                              d['size'] / (1024.0 * 1024.0)))
             btn.bind(on_release=lambda inst, date=d['date']: self._open_day(date))
