@@ -13,7 +13,7 @@ import subprocess
 from pathlib import Path
 from collections import deque
 
-from config_loader import get_asset_path, is_android
+from config_loader import get_asset_path, get_native_lib_dir, is_android
 
 
 def find_ffmpeg(cfg=None):
@@ -22,6 +22,17 @@ def find_ffmpeg(cfg=None):
     if cand and os.path.exists(cand):
         return cand
     if is_android():
+        # 优先使用内置的 libffmpeg.so（打包在 APK lib/arm64-v8a 中，位于只读可执行目录）
+        nd = get_native_lib_dir()
+        if nd:
+            for name in ('libffmpeg.so', 'libffmpeg_cli.so'):
+                p = os.path.join(nd, name)
+                if os.path.exists(p):
+                    try:
+                        os.chmod(p, 0o755)
+                    except Exception:
+                        pass
+                    return p
         for name in ('ffmpeg', 'ffmpeg-android'):
             p = get_asset_path('ffmpeg-android', name)
             if os.path.exists(p):
@@ -75,7 +86,8 @@ class ClipWriter:
                     '-an', '-c:v', 'mpeg4', '-q:v', '6',
                     str(self.video_part),
                 ]
-                self._proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+                self._proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
+                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self.mode = 'ffmpeg'
                 return
             except Exception:
@@ -85,6 +97,15 @@ class ClipWriter:
             self._writer = cv2.VideoWriter(
                 str(self.video_part), cv2.VideoWriter_fourcc(*'mp4v'), float(self.fps),
                 (self.width, self.height))
+            if not self._writer.isOpened():
+                # 当前 OpenCV 构建不带视频编码器，直接放弃，避免写出 0 字节文件
+                try:
+                    self._writer.release()
+                except Exception:
+                    pass
+                self._writer = None
+                self.mode = 'none'
+                return
             self.mode = 'opencv'
         except Exception:
             self._writer = None
@@ -221,7 +242,7 @@ class ClipWriter:
             cmd += ['-shortest']
         cmd += [str(self.final_path)]
         try:
-            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180)
             return r.returncode == 0 and self.final_path.exists() and self.final_path.stat().st_size > 0
         except Exception:
             return False
