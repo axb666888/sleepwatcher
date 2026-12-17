@@ -5,7 +5,14 @@
 # 产物放到 libs/arm64-v8a/，由 buildozer 的 android.add_libs_arm64_v8a 打进 APK 的 lib/arm64-v8a/
 set -euo pipefail
 
-NDK="${ANDROID_NDK_HOME:-$HOME/.buildozer/android/platform/android-ndk-r25b}"
+# 固定使用 NDK 25b（与 p4a 构建 APK 所用 NDK 一致，避免 runner 上其他 NDK 版本差异）
+NDK="$HOME/.buildozer/android/platform/android-ndk-r25b"
+if [ ! -d "$NDK" ] && [ -d "$HOME/.buildozer/android/platform/android-ndk-r25c" ]; then
+  NDK="$HOME/.buildozer/android/platform/android-ndk-r25c"
+fi
+if [ ! -d "$NDK" ] && [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -d "$ANDROID_SDK_ROOT/ndk/25.2.9519653" ]; then
+  NDK="$ANDROID_SDK_ROOT/ndk/25.2.9519653"
+fi
 if [ ! -d "$NDK" ]; then
   echo ">>> NDK not found at $NDK, downloading android-ndk-r25b ..."
   mkdir -p "$HOME/.buildozer/android/platform"
